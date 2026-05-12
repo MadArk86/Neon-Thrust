@@ -2,170 +2,197 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
 
-/// <summary>
-/// Główny manager gry Neon Thrust.
-/// Zarządza rundami, arenami, życiami i wynikami.
-/// Umieść na pustym GameObject "GameManager".
-/// </summary>
 public class NeonGameManager : MonoBehaviour
 {
     public static NeonGameManager Instance;
 
-    [Header("Ustawienia gry")]
-    public int maxLives = 3;
-    public int maxArenas = 5;
-    public float roundDuration = 20f;       // sekund na rundę
+    [Header("Ustawienia")]
+    public float roundDuration = 20f;
     public float countdownDuration = 3f;
+    public float roundOverShowTime = 3f;
+    public float barSmoothSpeed = 10f;
+
+    [Header("Przeciąganie liny (0–6)")]
+    public int minRope = 0;
+    public int maxRope = 6;
+    public int startRope = 3;
+
+    int ropePosition;
+    private float currentMarkerX;
 
     [Header("Referencje")]
-    public RhythmLane[] p1Lanes;            // 4 pasy gracza 1
-    public RhythmLane[] p2Lanes;            // 4 pasy gracza 2
+    public RhythmLane[] p1Lanes;
+    public RhythmLane[] p2Lanes;
     public CharacterAnimator p1Character;
     public CharacterAnimator p2Character;
 
     [Header("UI")]
     public Text roundLabel;
-    public Text arenaLabel;
     public Text messageLabel;
     public Text p1AccLabel;
     public Text p2AccLabel;
-    public Image p1AccBar;
-    public Image p2AccBar;
-    public GameObject[] p1LifeIcons;
-    public GameObject[] p2LifeIcons;
+    public RectTransform barMarker;
+    public Image[] ropeDots;
+
     public GameObject roundOverPanel;
     public Text roundOverText;
     public Text roundOverSub;
+    public Text countdownNextRound;
+    public RectTransform pinkPart;
+    public RectTransform bluePart;
 
-    // Stan gry
-    [HideInInspector] public int p1Lives;
-    [HideInInspector] public int p2Lives;
-    [HideInInspector] public int currentArena = 1;
     [HideInInspector] public int currentRound = 1;
     [HideInInspector] public bool roundActive = false;
 
     int p1Hits, p1Total, p2Hits, p2Total;
 
-    void Awake() => Instance = this;
+    void Awake()
+    {
+        if (Instance == null) Instance = this;
+        else Destroy(gameObject);
+    }
 
     void Start()
     {
-        p1Lives = maxLives;
-        p2Lives = maxLives;
-        RefreshLifeIcons();
-        StartCoroutine(StartRound());
+        ropePosition = startRope;
+        UpdateDots();
+        UpdateRoundUI();
+        StartCoroutine(RoundRoutine());
     }
 
-    // ──────────────────────────────────────
-    // RUNDA
-    // ──────────────────────────────────────
+    void Update()
+    {
+        if (pinkPart == null || bluePart == null) return;
 
-    public IEnumerator StartRound()
+        int diff = p1Hits - p2Hits;
+
+        float maxSwing = 5f; // ile punktów = pełne przesunięcie
+        float t = Mathf.Clamp(diff / maxSwing, -1f, 1f);
+
+        // środek to 0.5
+        float pinkRatio = 0.5f + (t * 0.5f);
+
+        pinkRatio = Mathf.Clamp01(pinkRatio);
+
+        pinkPart.anchorMax = new Vector2(pinkRatio, 1f);
+        bluePart.anchorMin = new Vector2(pinkRatio, 0f);
+
+        // Marker zawsze na granicy
+        if (barMarker != null)
+            barMarker.anchorMin = barMarker.anchorMax = new Vector2(pinkRatio, 0.5f);
+    }
+
+    IEnumerator RoundRoutine()
+    {
+        while (true)
+        {
+            yield return StartCoroutine(PlayRound());
+            yield return StartCoroutine(ShowRoundResult());
+        }
+    }
+
+    IEnumerator PlayRound()
     {
         roundOverPanel?.SetActive(false);
-        p1Hits = p1Total = p2Hits = p2Total = 0;
 
+        p1Hits = p1Total = p2Hits = p2Total = 0;
         UpdateRoundUI();
         SetAllLanesActive(false);
 
-        // Odliczanie
         for (int i = (int)countdownDuration; i > 0; i--)
         {
-            ShowMessage(i.ToString());
+            ShowMsg(i.ToString());
             yield return new WaitForSeconds(1f);
         }
-        ShowMessage("FIGHT!");
-        yield return new WaitForSeconds(0.5f);
-        ShowMessage("");
+
+        ShowMsg("FIGHT!");
+        yield return new WaitForSeconds(0.4f);
+        ShowMsg("");
 
         SetAllLanesActive(true);
         roundActive = true;
-
-        // Start metronomu (synchronizuje nuty z beatem)
         BeatClock.Instance?.StartClock();
 
-        // Timer rundy
         float elapsed = 0f;
         while (elapsed < roundDuration)
         {
             elapsed += Time.deltaTime;
-            UpdateAccBars();
+            float remaining = roundDuration - elapsed;
+            if (remaining <= 5f)
+                ShowMsg(Mathf.CeilToInt(remaining).ToString());
+
             yield return null;
         }
 
-        EndRound();
-    }
-
-    void EndRound()
-    {
         roundActive = false;
         SetAllLanesActive(false);
         BeatClock.Instance?.StopClock();
+        ShowMsg("");
+    }
 
+    IEnumerator ShowRoundResult()
+    {
         float p1Acc = p1Total > 0 ? (float)p1Hits / p1Total : 0f;
         float p2Acc = p2Total > 0 ? (float)p2Hits / p2Total : 0f;
 
-        string winner = "";
-        if (p1Acc > p2Acc + 0.01f)
-        {
+        string winner = "REMIS";
+
+        if (p1Hits > p2Hits)
             winner = "P1";
-            p2Lives = Mathf.Max(0, p2Lives - 1);
-            currentArena = Mathf.Min(currentArena + 1, maxArenas);
+        else if (p2Hits > p1Hits)
+            winner = "P2";
+        else
+        {
+            if (p1Acc > p2Acc) winner = "P1";
+            else if (p2Acc > p1Acc) winner = "P2";
+        }
+
+        if (winner == "P1")
+        {
+            ropePosition++;
             p1Character?.PlayWin();
             p2Character?.PlayLose();
         }
-        else if (p2Acc > p1Acc + 0.01f)
+        else if (winner == "P2")
         {
-            winner = "P2";
-            p1Lives = Mathf.Max(0, p1Lives - 1);
-            currentArena = Mathf.Max(1, currentArena - 1);
+            ropePosition--;
             p2Character?.PlayWin();
             p1Character?.PlayLose();
         }
-        else
+
+        ropePosition = Mathf.Clamp(ropePosition, minRope, maxRope);
+        UpdateDots();
+
+        bool matchOver = ropePosition <= minRope || ropePosition >= maxRope;
+
+        string titleText = matchOver
+            ? (ropePosition >= maxRope ? "GRACZ 1 WYGRYWA MECZ!" : "GRACZ 2 WYGRYWA MECZ!")
+            : winner == "REMIS" ? "REMIS!"
+            : $"GRACZ {(winner == "P1" ? "1" : "2")} WYGRYWA RUNDĘ!";
+
+        roundOverPanel?.SetActive(true);
+        if (roundOverText) roundOverText.text = titleText;
+        if (roundOverSub) roundOverSub.text = $"P1: {p1Hits}/{p1Total}  |  P2: {p2Hits}/{p2Total}";
+
+        for (int i = (int)roundOverShowTime; i > 0; i--)
         {
-            winner = "REMIS";
+            if (countdownNextRound)
+                countdownNextRound.text = matchOver ? $"Nowy mecz za {i}..." : $"Następna runda za {i}...";
+            yield return new WaitForSeconds(1f);
         }
 
-        RefreshLifeIcons();
+        roundOverPanel?.SetActive(false);
 
-        // Koniec meczu?
-        if (p1Lives <= 0 || p2Lives <= 0)
+        if (matchOver)
         {
-            string champ = p1Lives > 0 ? "GRACZ 1" : "GRACZ 2";
-            ShowRoundOver($"{champ} WYGRYWA MECZ!", $"P1: {Mathf.RoundToInt(p1Acc*100)}%  |  P2: {Mathf.RoundToInt(p2Acc*100)}%", true);
-        }
-        else
-        {
-            string winText = winner == "REMIS" ? "REMIS!" : $"GRACZ {(winner=="P1"?"1":"2")} WYGRYWA RUNDĘ!";
-            ShowRoundOver(winText, $"P1: {Mathf.RoundToInt(p1Acc*100)}%  |  P2: {Mathf.RoundToInt(p2Acc*100)}%", false);
-            currentRound++;
-        }
-    }
-
-    void ShowRoundOver(string title, string sub, bool isFinal)
-    {
-        if (roundOverPanel == null) return;
-        roundOverPanel.SetActive(true);
-        if (roundOverText) roundOverText.text = title;
-        if (roundOverSub) roundOverSub.text = sub;
-    }
-
-    public void OnNextRoundButton()
-    {
-        if (p1Lives <= 0 || p2Lives <= 0)
-        {
-            p1Lives = maxLives;
-            p2Lives = maxLives;
-            currentArena = 1;
+            ropePosition = startRope;
             currentRound = 1;
+            UpdateDots();
         }
-        StartCoroutine(StartRound());
-    }
+        else currentRound++;
 
-    // ──────────────────────────────────────
-    // REJESTRACJA TRAFIEŃ
-    // ──────────────────────────────────────
+        UpdateRoundUI();
+    }
 
     public void RegisterHit(int player)
     {
@@ -181,44 +208,49 @@ public class NeonGameManager : MonoBehaviour
         else p2Total++;
     }
 
-    // ──────────────────────────────────────
-    // UI HELPERS
-    // ──────────────────────────────────────
+    void UpdateDots()
+    {
+        if (ropeDots == null || ropeDots.Length < 7) return;
+
+        Color p1Col = new Color(0.96f, 0.44f, 0.71f);  // różowy
+        Color p2Col = new Color(0.22f, 0.74f, 0.98f);  // niebieski
+        Color neutral = new Color(0.8f, 0.8f, 0.8f);   // środek
+
+        for (int i = 0; i <= 6; i++)
+        {
+            if (i < ropePosition)
+            {
+                ropeDots[i].color = p1Col;
+            }
+            else if (i > ropePosition)
+            {
+                ropeDots[i].color = p2Col;
+            }
+            else
+            {
+                ropeDots[i].color = neutral;
+            }
+        }
+    }
 
     void UpdateRoundUI()
     {
-        if (roundLabel) roundLabel.text = "RUNDA " + currentRound;
-        if (arenaLabel) arenaLabel.text = "ARENA " + currentArena + " / " + maxArenas;
+        if (roundLabel) roundLabel.text = $"RUNDA {currentRound}";
+
+        float p1Pct = p1Total > 0 ? (float)p1Hits / p1Total * 100f : 0f;
+        float p2Pct = p2Total > 0 ? (float)p2Hits / p2Total * 100f : 0f;
+
+        if (p1AccLabel) p1AccLabel.text = $"{p1Hits} ({Mathf.RoundToInt(p1Pct)}%)";
+        if (p2AccLabel) p2AccLabel.text = $"{p2Hits} ({Mathf.RoundToInt(p2Pct)}%)";
     }
 
-    void UpdateAccBars()
+    void SetAllLanesActive(bool v)
     {
-        float p1Acc = p1Total > 0 ? (float)p1Hits / p1Total : 0.5f;
-        float p2Acc = p2Total > 0 ? (float)p2Hits / p2Total : 0.5f;
-        float total = p1Acc + p2Acc;
-        if (total < 0.01f) total = 1f;
-
-        if (p1AccBar) p1AccBar.fillAmount = p1Acc / total;
-        if (p2AccBar) p2AccBar.fillAmount = p2Acc / total;
-        if (p1AccLabel) p1AccLabel.text = Mathf.RoundToInt(p1Acc * 100) + "%";
-        if (p2AccLabel) p2AccLabel.text = Mathf.RoundToInt(p2Acc * 100) + "%";
+        foreach (var l in p1Lanes) l?.SetActive(v);
+        foreach (var l in p2Lanes) l?.SetActive(v);
     }
 
-    void RefreshLifeIcons()
-    {
-        for (int i = 0; i < p1LifeIcons.Length; i++)
-            p1LifeIcons[i]?.SetActive(i < p1Lives);
-        for (int i = 0; i < p2LifeIcons.Length; i++)
-            p2LifeIcons[i]?.SetActive(i < p2Lives);
-    }
-
-    void SetAllLanesActive(bool active)
-    {
-        foreach (var l in p1Lanes) l?.SetActive(active);
-        foreach (var l in p2Lanes) l?.SetActive(active);
-    }
-
-    void ShowMessage(string msg)
+    void ShowMsg(string msg)
     {
         if (messageLabel) messageLabel.text = msg;
     }
