@@ -24,6 +24,7 @@ public class RhythmLane : MonoBehaviour
     public float hitWindow = 0.22f;
 
     [Header("Referencje")]
+    public GameObject arrowPrefab;          // ← NOWE: Twój asset strzałki
     public Transform hitZoneMarker;
     public ParticleSystem hitParticles;
     public ParticleSystem missParticles;
@@ -170,75 +171,58 @@ public class RhythmLane : MonoBehaviour
     }
 
     /// <summary>
-    /// Strzałka zbudowana z płaskich kostek ułożonych jak ikona 2D:
-    /// - Korpus: pionowy prostokąt (trzon strzałki)
-    /// - Grot: dwa ukośne paski (V-shape) na czubku
-    /// Cały obiekt NIE jest obracany - zamiast tego układamy paski inaczej dla każdego kierunku.
-    /// Dzięki temu nuta zawsze zajmuje dokładnie szerokość pasa i nie wychodzi poza kolumnę.
+    /// Tworzy nutę z prefabu i obraca ją zależnie od kierunku.
+    /// Prefab powinien być skierowany w górę (Up) jako domyślna orientacja.
     /// </summary>
     GameObject BuildNote()
     {
+        if (arrowPrefab == null)
+        {
+            Debug.LogError($"[{name}] Brak przypisanego arrowPrefab!", this);
+            return new GameObject("Note_MissingPrefab");
+        }
+
+        GameObject root = Instantiate(arrowPrefab);
+        root.name = "Note_" + direction;
+
+        // Ustaw kolor i emisję na wszystkich Rendererach w prefabie
         Color col = playerIndex == 1 ? P1Col : P2Col;
-        float w = laneWidth * 0.72f;   // całkowita szerokość nuty = 72% szerokości pasa
-        float thick = w * 0.28f;       // grubość kresek
-        float depth = 0.12f;           // głębokość (Z)
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
 
-        GameObject root = new GameObject("Note_" + direction);
+        foreach (var rend in root.GetComponentsInChildren<Renderer>(true))
+        {
+            var mat = new Material(sh);
+            mat.color = col;
+            mat.SetColor("_EmissionColor", col * 2f);
+            mat.EnableKeyword("_EMISSION");
+            rend.material = mat;
+        }
 
+        // Obrót strzałki dla danego kierunku (zakładamy że prefab domyślnie wskazuje w górę)
         switch (direction)
         {
             case ArrowDirection.Up:
-                // Trzon: pionowy pasek na środku
-                Bar(root, col, new Vector3(0, -w*0.15f, 0), new Vector3(thick, w*0.6f, depth));
-                // Grot góra: dwa ukośne paski tworzące ^
-                Bar(root, col, new Vector3(-w*0.22f,  w*0.28f, 0), new Vector3(thick, w*0.45f, depth), -35f);
-                Bar(root, col, new Vector3( w*0.22f,  w*0.28f, 0), new Vector3(thick, w*0.45f, depth),  35f);
+                // Domyślna rotacja
                 break;
 
             case ArrowDirection.Down:
-                // Trzon
-                Bar(root, col, new Vector3(0,  w*0.15f, 0), new Vector3(thick, w*0.6f, depth));
-                // Grot dół: dwa ukośne paski tworzące V
-                Bar(root, col, new Vector3(-w*0.22f, -w*0.28f, 0), new Vector3(thick, w*0.45f, depth),  35f);
-                Bar(root, col, new Vector3( w*0.22f, -w*0.28f, 0), new Vector3(thick, w*0.45f, depth), -35f);
+                root.transform.rotation = Quaternion.Euler(0, 0, 180f);
                 break;
 
             case ArrowDirection.Left:
-                // Trzon: poziomy pasek
-                Bar(root, col, new Vector3( w*0.15f, 0, 0), new Vector3(w*0.6f, thick, depth));
-                // Grot lewo: < shape
-                Bar(root, col, new Vector3(-w*0.28f, -w*0.22f, 0), new Vector3(w*0.45f, thick, depth), -35f);
-                Bar(root, col, new Vector3(-w*0.28f,  w*0.22f, 0), new Vector3(w*0.45f, thick, depth),  35f);
+                root.transform.rotation = Quaternion.Euler(0, 0, 90f);
                 break;
 
             case ArrowDirection.Right:
-                // Trzon: poziomy pasek
-                Bar(root, col, new Vector3(-w*0.15f, 0, 0), new Vector3(w*0.6f, thick, depth));
-                // Grot prawo: > shape
-                Bar(root, col, new Vector3( w*0.28f, -w*0.22f, 0), new Vector3(w*0.45f, thick, depth),  35f);
-                Bar(root, col, new Vector3( w*0.28f,  w*0.22f, 0), new Vector3(w*0.45f, thick, depth), -35f);
+                root.transform.rotation = Quaternion.Euler(0, 0, -90f);
                 break;
         }
 
+        // Opcjonalnie: dopasuj skalę do szerokości pasa (odkomentuj jeśli potrzebne)
+        // float scale = laneWidth * 0.72f;
+        // root.transform.localScale = new Vector3(scale, scale, scale);
+
         return root;
-    }
-
-    // Tworzy jeden pasek (Cube) z opcjonalnym obrotem Z
-    void Bar(GameObject parent, Color col, Vector3 lpos, Vector3 lscale, float rotZ = 0f)
-    {
-        var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        DestroyImmediate(g.GetComponent<Collider>());
-        g.transform.SetParent(parent.transform);
-        g.transform.localPosition = lpos;
-        g.transform.localScale = lscale;
-        if (rotZ != 0f) g.transform.localRotation = Quaternion.Euler(0, 0, rotZ);
-
-        Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-        var mat = new Material(sh);
-        mat.color = col;
-        mat.SetColor("_EmissionColor", col * 2f);
-        mat.EnableKeyword("_EMISSION");
-        g.GetComponent<Renderer>().material = mat;
     }
 
     AudioClip MakeTone(float freq, float dur, bool bright)
