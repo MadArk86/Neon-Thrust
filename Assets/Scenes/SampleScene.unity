@@ -11931,6 +11931,7 @@ MonoBehaviour:
   spawnEveryBeats: 2
   spawnChance: 0.65
   hitWindow: 0.21
+  arrowPrefab: {fileID: 919132149155446097, guid: 849d7338069d62a4ca6aafac85590b68, type: 3}
   hitZoneMarker: {fileID: 1093359687}
   hitParticles: {fileID: 1804335090}
   missParticles: {fileID: 1382202378}
@@ -17321,6 +17322,7 @@ MonoBehaviour:
   spawnEveryBeats: 2
   spawnChance: 0.65
   hitWindow: 0.21
+  arrowPrefab: {fileID: 919132149155446097, guid: 849d7338069d62a4ca6aafac85590b68, type: 3}
   hitZoneMarker: {fileID: 1400829877}
   hitParticles: {fileID: 1893031649}
   missParticles: {fileID: 891357078}
@@ -17382,6 +17384,7 @@ MonoBehaviour:
   spawnEveryBeats: 2
   spawnChance: 0.65
   hitWindow: 0.21
+  arrowPrefab: {fileID: 919132149155446097, guid: 849d7338069d62a4ca6aafac85590b68, type: 3}
   hitZoneMarker: {fileID: 1896019404}
   hitParticles: {fileID: 2015185222}
   missParticles: {fileID: 1676661777}
@@ -23732,6 +23735,7 @@ MonoBehaviour:
   spawnEveryBeats: 2
   spawnChance: 0.65
   hitWindow: 0.21
+  arrowPrefab: {fileID: 919132149155446097, guid: 849d7338069d62a4ca6aafac85590b68, type: 3}
   hitZoneMarker: {fileID: 1848109296}
   hitParticles: {fileID: 845275781}
   missParticles: {fileID: 427193511}
@@ -34224,6 +34228,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   bodyColor: {r: 0.96, g: 0.44, b: 0.71, a: 1}
   facingRight: 1
+  characterScale: 1
 --- !u!4 &800196376
 Transform:
   m_ObjectHideFlags: 0
@@ -44314,6 +44319,7 @@ MonoBehaviour:
   spawnEveryBeats: 2
   spawnChance: 0.65
   hitWindow: 0.21
+  arrowPrefab: {fileID: 919132149155446097, guid: 849d7338069d62a4ca6aafac85590b68, type: 3}
   hitZoneMarker: {fileID: 112566580}
   hitParticles: {fileID: 795618162}
   missParticles: {fileID: 185319150}
@@ -56701,6 +56707,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   bodyColor: {r: 0.22, g: 0.74, b: 0.98, a: 1}
   facingRight: 0
+  characterScale: 1
 --- !u!4 &1441047815
 Transform:
   m_ObjectHideFlags: 0
@@ -78723,6 +78730,7 @@ MonoBehaviour:
   spawnEveryBeats: 2
   spawnChance: 0.65
   hitWindow: 0.21
+  arrowPrefab: {fileID: 919132149155446097, guid: 849d7338069d62a4ca6aafac85590b68, type: 3}
   hitZoneMarker: {fileID: 1939425596}
   hitParticles: {fileID: 1158546870}
   missParticles: {fileID: 348125020}
@@ -78905,6 +78913,7 @@ MonoBehaviour:
   spawnEveryBeats: 2
   spawnChance: 0.65
   hitWindow: 0.21
+  arrowPrefab: {fileID: 919132149155446097, guid: 849d7338069d62a4ca6aafac85590b68, type: 3}
   hitZoneMarker: {fileID: 1618049369}
   hitParticles: {fileID: 1990318920}
   missParticles: {fileID: 729698258}
@@ -78966,6 +78975,7 @@ MonoBehaviour:
   spawnEveryBeats: 2
   spawnChance: 0.65
   hitWindow: 0.21
+  arrowPrefab: {fileID: 919132149155446097, guid: 849d7338069d62a4ca6aafac85590b68, type: 3}
   hitZoneMarker: {fileID: 1787164306}
   hitParticles: {fileID: 1709838534}
   missParticles: {fileID: 247075830}
